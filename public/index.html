@@ -146,16 +146,23 @@
     <div class="field-row">
       <label class="field"><span>Color</span><input type="color" id="tpColor"></label>
       <label class="field grow"><span>Name</span><input type="text" id="tpName" placeholder="e.g. Cranberry"></label>
-      <label class="field narrow"><span>DMC</span><input type="text" id="tpDmc" placeholder="321"></label>
+      <label class="field narrow"><span>DMC</span><input type="text" id="tpDmc" placeholder="321" list="dmcOptions" autocomplete="off" spellcheck="false"></label>
     </div>
+    <p class="hint dmc-hint" id="tpDmcHint"></p>
+    <datalist id="dmcOptions"></datalist>
     <div class="swatches" id="tpSwatches"></div>
     <div class="field"><span>Symbol</span></div>
     <div class="glyph-grid" id="tpGlyphs"></div>
     <div class="field-row">
       <label class="field grow"><span>Or type any character</span><input type="text" id="tpSymbol" maxlength="2"></label>
     </div>
+    <div class="merge-section" id="tpMergeSection">
+      <div class="field"><span>Same as another thread? Merge into it</span></div>
+      <div class="merge-chips" id="tpMerge"></div>
+    </div>
     <div class="pop-foot">
-      <button class="btn btn-ghost btn-danger btn-sm" data-action="remove-thread"><span class="ms">delete</span>Remove thread</button>
+      <button class="btn btn-ghost btn-sm" data-action="select-thread" data-tip="Select every stitch of this thread"><span class="ms">select_all</span>Select stitches</button>
+      <button class="btn btn-ghost btn-danger btn-sm" data-action="remove-thread"><span class="ms">delete</span>Remove</button>
     </div>
   </div>
 
@@ -252,6 +259,7 @@
   <input type="file" id="fileInput" accept="image/*,.json,.xstytch" hidden>
 
   <script src="js/symbols.js"></script>
+  <script src="js/dmc.js"></script>
   <script src="js/pattern.js"></script>
   <script src="js/render.js"></script>
   <script src="js/editor.js"></script>

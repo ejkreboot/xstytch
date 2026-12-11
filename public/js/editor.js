@@ -192,6 +192,36 @@ X.Editor = class Editor {
     this.changed("palette");
   }
 
+  /** Turn every stitch of thread `from` into thread `to`, then drop `from`. Returns stitches moved. */
+  mergeThreads(from, to) {
+    const p = this.pattern;
+    if (from === to || !p.palette[from] || !p.palette[to]) return 0;
+    this.commitFloat();
+    this.checkpoint();
+    let moved = 0;
+    for (let k = 0; k < p.cells.length; k++)
+      if (p.cells[k] === from) { p.cells[k] = to; moved++; }
+    p.removeThread(from);
+    const target = to > from ? to - 1 : to;
+    if (this.active === from || this.active === to) this.active = target;
+    else if (this.active > from) this.active--;
+    this.highlight = -1;
+    this.renderer.invalidate();
+    this.changed("palette");
+    return moved;
+  }
+
+  /** Select every stitch of one thread. Returns how many. */
+  selectThread(i) {
+    this.commitFloat();
+    const p = this.pattern;
+    const full = new Uint8Array(p.w * p.h);
+    let n = 0;
+    for (let k = 0; k < p.cells.length; k++) if (p.cells[k] === i) { full[k] = 1; n++; }
+    this.setSelection(X.region.fromFullMask(full, p.w, p.h));
+    return n;
+  }
+
   setActive(i) {
     this.active = i;
     this.emit("active", i);

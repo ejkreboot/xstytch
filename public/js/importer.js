@@ -346,6 +346,17 @@ X.Importer = class Importer {
         e.stopPropagation();
         this.app.threadPopover.open(e.currentTarget, cl, {
           onChange: (patch) => { Object.assign(cl, patch); this._updateCard(li, cl); this.draw(); },
+          mergeTargets: this.clusters.map((thread, index) => ({ index, thread })).filter((x) => x.thread !== cl && !x.thread.blank),
+          onMerge: (index) => {
+            const target = this.clusters[index];
+            target.members.push(...cl.members);
+            this.clusters = this.clusters.filter((c) => c !== cl);
+            this.checked.delete(cl.id);
+            this._relabel();
+            this.renderClusters();
+            this.draw();
+            this.app.toast(`Merged #${cl.id} into #${target.id}`);
+          },
         });
       });
       li.querySelector('[data-act="blank"]').addEventListener("click", (e) => {
@@ -456,9 +467,11 @@ X.Importer = class Importer {
       const sym = [...(g.symbol || "").trim()][0];
       if (sym) cl.symbol = sym;
       cl.blank = Boolean(g.is_blank);
-      cl.color = X.color.normalize(g.color) || cl.color;
-      cl.name = g.color_name || cl.name;
-      cl.dmc = g.dmc || "";
+      // A DMC number Claude names is more reliable than its hex guess, so prefer the real thread color.
+      const thread = X.dmc.lookup(g.dmc);
+      cl.color = thread ? thread.color : X.color.normalize(g.color) || cl.color;
+      cl.name = thread ? thread.name : g.color_name || cl.name;
+      cl.dmc = thread ? thread.code : "";
     }
     // Merge groups Claude says are the same symbol (follow chains to the root).
     const root = (id, seen = new Set()) => {

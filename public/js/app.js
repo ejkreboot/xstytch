@@ -17,6 +17,9 @@ class ThreadPopover {
     this.glyphs = $("tpGlyphs");
     this.swatches = $("tpSwatches");
     this.removeBtn = this.el.querySelector('[data-action="remove-thread"]');
+    this.selectBtn = this.el.querySelector('[data-action="select-thread"]');
+    this.mergeSection = $("tpMergeSection");
+    this.mergeBox = $("tpMerge");
 
     for (const g of X.GLYPHS) {
       const b = document.createElement("button");
@@ -33,14 +36,32 @@ class ThreadPopover {
       b.addEventListener("click", () => this._set({ color: hex, name: this.name.value || label }));
       this.swatches.appendChild(b);
     }
+    this.dmcHint = $("tpDmcHint");
+    $("dmcOptions").innerHTML = Object.entries(X.DMC)
+      .map(([code, [name]]) => `<option value="${X.escapeHtml(code)}">${X.escapeHtml(name)}</option>`).join("");
     this.color.addEventListener("input", () => this._set({ color: this.color.value }));
-    this.name.addEventListener("input", () => this._set({ name: this.name.value }));
-    this.dmc.addEventListener("input", () => this._set({ dmc: this.dmc.value }));
+    this.name.addEventListener("input", () => { this.nameTouched = true; this._set({ name: this.name.value }); });
+    // Typing a DMC number fills in that thread's color (and its name, unless you've named it yourself).
+    this.dmc.addEventListener("input", () => {
+      const hit = X.dmc.lookup(this.dmc.value);
+      const patch = { dmc: this.dmc.value.trim() };
+      if (hit) {
+        patch.color = hit.color;
+        if (!this.nameTouched) patch.name = hit.name;
+      }
+      this._set(patch);
+      this._showDmc(this.dmc.value, hit);
+    });
+    this.dmc.addEventListener("change", () => {
+      const hit = X.dmc.lookup(this.dmc.value);
+      if (hit && hit.code !== this.dmc.value) { this.dmc.value = hit.code; this._set({ dmc: hit.code }); }
+    });
     this.symbol.addEventListener("input", () => {
       const ch = [...this.symbol.value.trim()].pop();
       if (ch) this._set({ symbol: ch });
     });
     this.removeBtn.addEventListener("click", () => { const fn = this.onRemove; this.close(); fn && fn(); });
+    this.selectBtn.addEventListener("click", () => { const fn = this.onSelect; this.close(); fn && fn(); });
     this.el.querySelector('[data-action="close-popover"]').addEventListener("click", () => this.close());
     document.addEventListener("pointerdown", (e) => {
       if (!this.el.hidden && !this.el.contains(e.target) && e.target !== this.anchor && !this.anchor?.contains(e.target)) this.close();
@@ -49,13 +70,31 @@ class ThreadPopover {
 
   get isOpen() { return !this.el.hidden; }
 
-  open(anchor, thread, { onChange, onRemove } = {}) {
+  /**
+   * mergeTargets: [{ index, thread }] other threads this one can be merged into;
+   * onMerge(index) is called with the chosen one.
+   */
+  open(anchor, thread, { onChange, onRemove, onSelect, mergeTargets = [], onMerge } = {}) {
     this.anchor = anchor;
     this.onChange = onChange;
     this.onRemove = onRemove;
+    this.onSelect = onSelect;
     this.first = true;
     this.el.hidden = false;
     this.removeBtn.hidden = !onRemove;
+    this.selectBtn.hidden = !onSelect;
+    this.mergeSection.hidden = !(onMerge && mergeTargets.length);
+    this.mergeBox.innerHTML = "";
+    for (const { index, thread: t } of mergeTargets) {
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.style.background = t.color;
+      b.style.color = X.color.contrastInk(t.color);
+      b.textContent = t.symbol;
+      b.dataset.tip = `Merge into ${t.name || "thread " + (index + 1)}${t.dmc ? " · DMC " + t.dmc : ""}`;
+      b.addEventListener("click", () => { this.close(); onMerge(index); });
+      this.mergeBox.appendChild(b);
+    }
     this._fill(thread);
     const r = anchor.getBoundingClientRect();
     const pw = this.el.offsetWidth, ph = this.el.offsetHeight;
@@ -65,8 +104,15 @@ class ThreadPopover {
     this.el.style.top = top + "px";
   }
 
+  _showDmc(value, hit) {
+    if (hit) this.dmcHint.innerHTML = `<span class="dmc-dot" style="background:${hit.color}"></span><b>DMC ${X.escapeHtml(hit.code)}</b> · ${X.escapeHtml(hit.name)}`;
+    else this.dmcHint.textContent = String(value || "").trim() ? "Not a DMC number I know — color left as is." : "";
+  }
+
   _fill(t) {
     this.current = { ...t };
+    this.nameTouched = false;
+    this._showDmc(t.dmc, X.dmc.lookup(t.dmc));
     this.color.value = t.color;
     this.name.value = t.name || "";
     this.dmc.value = t.dmc || "";
@@ -91,7 +137,9 @@ class ThreadPopover {
     this.el.hidden = true;
     this.onChange = null;
     this.onRemove = null;
+    this.onSelect = null;
     this.anchor = null;
+    $("tooltip").hidden = true;
   }
 }
 
@@ -330,6 +378,16 @@ class App {
         this.threadPopover.open(e.currentTarget, t, {
           onChange: (patch, first) => ed.updateThread(i, patch, { record: first }),
           onRemove: () => ed.removeThread(i),
+          onSelect: () => {
+            const n = ed.selectThread(i);
+            this.toast(n ? `Selected ${n.toLocaleString()} ${t.symbol} stitches` : "No stitches use this thread yet");
+          },
+          mergeTargets: p.palette.map((thread, index) => ({ index, thread })).filter((x) => x.index !== i),
+          onMerge: (to) => {
+            const target = p.palette[to];
+            const n = ed.mergeThreads(i, to);
+            this.toast(`Moved ${n.toLocaleString()} stitches to ${target.symbol} ${target.name || "thread"} · ⌘Z to undo`);
+          },
         });
         ed.setActive(i);
       });
