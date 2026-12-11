@@ -182,6 +182,14 @@ X.Editor = class Editor {
     this.changed("palette");
   }
 
+  /** Set the Aida color shown in the Stitches view (null = default). */
+  setFabric(color, { record = true } = {}) {
+    if (!this.pattern) return;
+    if (record) this.checkpoint();
+    this.pattern.fabric = color;
+    this.changed("fabric");
+  }
+
   removeThread(i) {
     this.commitFloat();
     this.checkpoint();

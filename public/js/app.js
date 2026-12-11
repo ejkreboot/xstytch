@@ -154,6 +154,7 @@ class App {
 
     this._bindUI();
     this._bindEditor();
+    this._buildFabricSwatches();
     this._bindKeys();
     this._bindFiles();
     this._bindTooltips();
@@ -277,54 +278,75 @@ class App {
     const ed = this.editor, p = ed.pattern;
     if (!p) return;
     const dpr = 2;
-    const cs = Math.max(8, Math.min(24, Math.floor(2400 / Math.max(p.w, p.h))));
-    const pad = 16;
+    const cs = Math.max(10, Math.min(28, Math.floor(2800 / Math.max(p.w, p.h))));
+    // Size text for print: assume the image is printed about 8 inches wide, so 1 pt = width / 576.
+    const pt = (p.w * cs * 1.08) / 576;
+    const pad = Math.round(8 * pt);
+    const RS = Math.max(1.6, (8 * pt) / 10); // ruler numbers ≈ 8 pt
+    const RL = X.RULER_LEFT * RS, RT = X.RULER_TOP * RS;
     const chart = document.createElement("canvas");
-    chart.width = (X.RULER_LEFT + pad * 2 + p.w * cs) * dpr;
-    chart.height = (X.RULER_TOP + pad * 2 + p.h * cs) * dpr;
+    chart.width = (RL + pad * 2 + p.w * cs) * dpr;
+    chart.height = (RT + pad * 2 + p.h * cs) * dpr;
+    // Symbols view is a black-and-white chart, so its key is too; the other views key by color.
+    const mono = ed.view === "symbol";
     const r = new X.Renderer();
-    const saved = X.THEME.stage;
-    X.THEME.stage = "#fbf8f3";
+    const saved = { stage: X.THEME.stage, ink: X.THEME.ink };
+    X.THEME.stage = "#ffffff";
+    if (mono) X.THEME.ink = "#000000";
     r.draw(chart.getContext("2d"), {
-      pattern: p, view: ed.view, cs: cs * dpr, ox: (X.RULER_LEFT + pad) * dpr, oy: (X.RULER_TOP + pad) * dpr,
+      pattern: p, view: ed.view, cs: cs * dpr, ox: (RL + pad) * dpr, oy: (RT + pad) * dpr,
       vw: chart.width, vh: chart.height, dpr, grid: ed.grid || ed.view !== "stitch", symbolsOnColor: ed.symbolsOnColor,
-      rulers: true, sel: null, hover: null, highlight: -1, ref: null,
+      rulers: true, rulerScale: RS, sel: null, hover: null, highlight: -1, ref: null,
     });
-    X.THEME.stage = saved;
+    Object.assign(X.THEME, saved);
 
     const counts = p.counts();
     const used = p.palette.map((t, i) => ({ t, n: counts[i] })).filter((x) => x.n);
-    const colW = 230, rowH = 30, perCol = Math.max(1, Math.floor(chart.width / dpr / colW));
-    const legendH = Math.ceil(used.length / perCol) * rowH + 40;
+    const W = chart.width / dpr;
+    const left = RL + pad;
+    const F = (n) => Math.round(n * pt); // n points → image px
+    const sw = F(18), rowH = F(26);
+    const perCol = Math.max(1, Math.min(4, Math.floor((W - left) / F(150))));
+    const colW = (W - left - pad) / perCol;
+    const headH = F(52);
+    const legendH = F(30) + Math.ceil(used.length / perCol) * rowH + F(12);
     const out = document.createElement("canvas");
     out.width = chart.width;
-    out.height = chart.height + (64 + legendH) * dpr;
+    out.height = chart.height + (headH + legendH) * dpr;
     const g = out.getContext("2d");
-    g.fillStyle = "#fbf8f3";
+    g.fillStyle = "#ffffff";
     g.fillRect(0, 0, out.width, out.height);
     g.scale(dpr, dpr);
-    g.fillStyle = X.THEME.ink;
-    g.font = '500 24px Fraunces, Georgia, serif';
     g.textBaseline = "middle";
-    g.fillText($("projectName").value || "Pattern", X.RULER_LEFT + pad, 32);
-    g.font = "600 12px Nunito, sans-serif";
-    g.fillStyle = "#7a6e64";
-    g.fillText(`${p.w} × ${p.h} stitches · ${p.stitchCount().toLocaleString()} stitches · ${used.length} threads`, X.RULER_LEFT + pad, 52);
-    g.drawImage(chart, 0, 64, chart.width / dpr, chart.height / dpr);
-    const top = 64 + chart.height / dpr + 16;
+    g.fillStyle = X.THEME.ink;
+    g.font = `500 ${F(24)}px Fraunces, Georgia, serif`;
+    g.fillText($("projectName").value || "Pattern", left, F(20));
+    g.font = `600 ${F(12)}px Nunito, sans-serif`;
+    g.fillStyle = "#5f544b";
+    g.fillText(`${p.w} × ${p.h} squares · ${p.stitchCount().toLocaleString()} stitches · ${used.length} threads`, left, F(40));
+    g.drawImage(chart, 0, headH, W, chart.height / dpr);
+
+    const top = headH + chart.height / dpr + F(4);
+    g.fillStyle = X.THEME.ink;
+    g.font = `500 ${F(16)}px Fraunces, Georgia, serif`;
+    g.fillText("Key", left, top + F(9));
     used.forEach(({ t, n }, i) => {
-      const x = X.RULER_LEFT + pad + (i % perCol) * colW, y = top + Math.floor(i / perCol) * rowH;
-      g.fillStyle = t.color;
-      g.fillRect(x, y, 22, 22);
-      g.strokeStyle = "rgba(0,0,0,.15)";
-      g.strokeRect(x + 0.5, y + 0.5, 21, 21);
-      g.drawImage(r.glyphSprite(t.symbol, X.color.contrastInk(t.color), 44), x, y, 22, 22);
+      const x = left + (i % perCol) * colW, y = top + F(24) + Math.floor(i / perCol) * rowH;
+      const bg = mono ? "#ffffff" : t.color;
+      g.fillStyle = bg;
+      g.fillRect(x, y, sw, sw);
+      const lw = Math.max(1.5, pt * 0.75);
+      g.lineWidth = lw;
+      g.strokeStyle = mono ? "#000000" : "rgba(0,0,0,.25)";
+      g.strokeRect(x + lw / 2, y + lw / 2, sw - lw, sw - lw);
+      g.drawImage(r.glyphSprite(t.symbol, mono ? "#000000" : X.color.contrastInk(t.color), sw * dpr), x, y, sw, sw);
+      const tx = x + sw + F(6);
       g.fillStyle = X.THEME.ink;
-      g.font = "600 13px Nunito, sans-serif";
-      g.fillText(`${t.name || "Thread"}${t.dmc ? " · DMC " + t.dmc : ""}`, x + 30, y + 8);
-      g.font = "500 11px Nunito, sans-serif";
-      g.fillStyle = "#7a6e64";
-      g.fillText(`${n.toLocaleString()} stitches`, x + 30, y + 21);
+      g.font = `700 ${F(12)}px Nunito, sans-serif`;
+      g.fillText(fitText(g, `${t.dmc ? "DMC " + t.dmc + " · " : ""}${t.name || "Thread"}`, colW - sw - F(12)), tx, y + F(5));
+      g.font = `600 ${F(10)}px Nunito, sans-serif`;
+      g.fillStyle = "#5f544b";
+      g.fillText(`${n.toLocaleString()} stitches`, tx, y + F(15.5));
     });
     out.toBlob((b) => download(b, slug($("projectName").value || "pattern") + ".png"), "image/png");
   }
@@ -411,12 +433,64 @@ class App {
     return counts;
   }
 
+  /* Common Aida colors. null is the default cream. */
+  _buildFabricSwatches() {
+    const FABRICS = [
+      [null, "Cream (default)"], ["#ffffff", "White"], ["#f7f1e3", "Antique white"], ["#efe4c8", "Ivory"],
+      ["#e2d3b4", "Ecru"], ["#cbb896", "Oatmeal"], ["#d9e6ee", "Baby blue"], ["#f4dcdc", "Baby pink"],
+      ["#d8e2cc", "Sage"], ["#8a8d91", "Gray"], ["#1f2a44", "Navy"], ["#1c1b1a", "Black"],
+    ];
+    const box = $("fabricSwatches");
+    const pick = (color, record = true) => {
+      const ed = this.editor;
+      if (!ed.pattern) return;
+      ed.setFabric(color, { record });
+      if (ed.view !== "stitch") this.setView("stitch"); // fabric only shows in the Stitches view
+    };
+    for (const [color, name] of FABRICS) {
+      const b = document.createElement("button");
+      b.className = "swatch";
+      b.style.background = color || X.THEME.fabric;
+      b.dataset.color = color || "";
+      b.dataset.tip = name;
+      b.setAttribute("aria-label", `${name} fabric`);
+      b.addEventListener("click", () => pick(color));
+      box.appendChild(b);
+    }
+    const custom = document.createElement("label");
+    custom.className = "swatch swatch-custom";
+    custom.dataset.tip = "Other color…";
+    custom.innerHTML = `<span class="ms">add</span><input type="color" aria-label="Custom fabric color">`;
+    const input = custom.querySelector("input");
+    let first = true;
+    input.addEventListener("focus", () => (first = true));
+    input.addEventListener("click", () => (first = true));
+    input.addEventListener("input", () => { pick(input.value, first); first = false; });
+    box.appendChild(custom);
+  }
+
+  _refreshFabric() {
+    const p = this.editor.pattern;
+    const cur = (p && p.fabric) || "";
+    let matched = false;
+    $("fabricSwatches").querySelectorAll(".swatch").forEach((el) => {
+      const on = !el.classList.contains("swatch-custom") && el.dataset.color === cur;
+      matched ||= on;
+      el.classList.toggle("active", on);
+    });
+    const custom = $("fabricSwatches").querySelector(".swatch-custom");
+    custom.classList.toggle("active", !matched);
+    if (!matched && cur) { custom.style.background = cur; custom.querySelector("input").value = cur; }
+    else custom.style.background = "";
+  }
+
   _refreshStatus() {
     const ed = this.editor, p = ed.pattern;
     $("emptyState").hidden = Boolean(p);
     $("zoomPill").hidden = !p;
     if (!p) return;
     $("patternSize").textContent = `${p.w} × ${p.h} squares`;
+    this._refreshFabric();
     $("statusStitches").textContent = `${this.liveCounts().reduce((a, b) => a + b, 0).toLocaleString()} stitches`;
     document.querySelector('[data-action="undo"]').disabled = !ed.history.canUndo;
     document.querySelector('[data-action="redo"]').disabled = !ed.history.canRedo;
@@ -714,6 +788,13 @@ function clampInt(v, lo, hi) {
 function slug(s) {
   return String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "pattern";
 }
+/** Shorten text with an ellipsis so it fits in maxW at the context's current font. */
+function fitText(g, text, maxW) {
+  if (g.measureText(text).width <= maxW) return text;
+  while (text.length > 1 && g.measureText(text + "…").width > maxW) text = text.slice(0, -1);
+  return text.trimEnd() + "…";
+}
+
 function download(blob, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

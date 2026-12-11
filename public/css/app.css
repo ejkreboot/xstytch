@@ -391,6 +391,15 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 .dmc-hint:empty { display: none; }
 .dmc-hint b { color: var(--ink-soft); font-weight: 700; }
 .dmc-hint .dmc-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.15); }
+.fabric-color { margin-top: 12px; }
+.field-label { display: block; font-size: 12px; font-weight: 700; color: var(--ink-soft); margin-bottom: 6px; }
+.field-label .muted { font-weight: 600; }
+.fabric-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.fabric-swatches .swatch { width: 24px; height: 24px; aspect-ratio: auto; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); position: relative; }
+.fabric-swatches .swatch.active { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.fabric-swatches .swatch-custom { display: grid; place-items: center; background: conic-gradient(#e8b4a0, #e8d9a0, #b4d0a8, #a8c4d8, #c8b0d4, #e8b4a0); overflow: hidden; }
+.fabric-swatches .swatch-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
+.fabric-swatches .swatch-custom .ms { font-size: 14px; color: #3a322d; pointer-events: none; }
 .swatches { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin-bottom: 12px; }
 .swatch { aspect-ratio: 1; border-radius: 6px; border: 1px solid rgba(0,0,0,.1); cursor: pointer; padding: 0; }
 .swatch:hover { transform: scale(1.12); }

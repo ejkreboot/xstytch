@@ -118,7 +118,11 @@ X.Renderer = class Renderer {
     ctx.fillRect(0, 0, vw, vh);
     if (!p) return;
 
-    const bg = view === "symbol" ? X.THEME.paper : view === "color" ? X.THEME.colorBg : X.THEME.fabric;
+    const fabric = (view === "stitch" && p.fabric) || X.THEME.fabric;
+    const bg = view === "symbol" ? X.THEME.paper : view === "color" ? X.THEME.colorBg : fabric;
+    // On dark fabric (black or navy Aida) the holes and grid need to be light, not dark.
+    const darkFabric = view === "stitch" && X.color.luminance(fabric) < 0.18;
+    const lineRgb = darkFabric ? "255, 250, 243" : "58, 50, 45";
     const px0 = X0(0), py0 = Y0(0), px1 = X0(p.w), py1 = Y0(p.h);
 
     // Fabric / paper with a soft lift.
@@ -135,7 +139,7 @@ X.Renderer = class Renderer {
 
     // Aida holes.
     if (view === "stitch" && cs >= 5) {
-      ctx.fillStyle = "rgba(110, 88, 66, 0.2)";
+      ctx.fillStyle = darkFabric ? "rgba(0, 0, 0, 0.45)" : X.color.shade(fabric, -0.32) + "66";
       const hs = Math.max(1, Math.round(cs * 0.1));
       for (let r = r0; r <= r1 + 1; r++)
         for (let c = c0; c <= c1 + 1; c++) ctx.fillRect(X0(c) - hs / 2, Y0(r) - hs / 2, hs, hs);
@@ -192,7 +196,7 @@ X.Renderer = class Renderer {
 
     // Dim everything but the highlighted thread.
     if (o.highlight != null && o.highlight >= 0) {
-      ctx.fillStyle = view === "stitch" ? "rgba(243, 237, 225, 0.8)" : "rgba(251, 248, 243, 0.8)";
+      ctx.fillStyle = view === "stitch" ? fabric + "cc" : "rgba(251, 248, 243, 0.8)";
       for (let r = r0; r <= r1; r++)
         for (let c = c0; c <= c1; c++) {
           let v = p.cells[r * p.w + c];
@@ -221,11 +225,11 @@ X.Renderer = class Renderer {
       const minorAlpha = view === "stitch" ? 0.08 : view === "color" ? 0.14 : 0.18;
       const majorAlpha = view === "stitch" ? 0.22 : 0.5;
       if (cs >= 4) {
-        ctx.fillStyle = `rgba(58, 50, 45, ${minorAlpha})`;
+        ctx.fillStyle = `rgba(${lineRgb}, ${minorAlpha})`;
         for (let c = c0; c <= c1 + 1; c++) if (c % 10) ctx.fillRect(X0(c) - (thin >> 1), py0, thin, py1 - py0);
         for (let r = r0; r <= r1 + 1; r++) if (r % 10) ctx.fillRect(px0, Y0(r) - (thin >> 1), px1 - px0, thin);
       }
-      ctx.fillStyle = `rgba(58, 50, 45, ${majorAlpha})`;
+      ctx.fillStyle = `rgba(${lineRgb}, ${majorAlpha})`;
       for (let c = Math.ceil(c0 / 10) * 10; c <= c1 + 1; c += 10) ctx.fillRect(X0(c) - (thick >> 1), py0, thick, py1 - py0);
       for (let r = Math.ceil(r0 / 10) * 10; r <= r1 + 1; r += 10) ctx.fillRect(px0, Y0(r) - (thick >> 1), px1 - px0, thick);
     }
@@ -293,14 +297,16 @@ X.Renderer = class Renderer {
   }
 
   drawRulers(ctx, o, X0, Y0, c0, c1, r0, r1) {
-    const p = o.pattern, { dpr, vw, vh, cs } = o;
+    const p = o.pattern, { vw, vh, cs } = o;
+    // rulerScale enlarges the rulers, their numbers and ticks (used for print export).
+    const k = o.rulerScale || 1, dpr = o.dpr * k;
     const T = X.RULER_TOP * dpr, L = X.RULER_LEFT * dpr;
     ctx.fillStyle = X.THEME.ruler;
     ctx.fillRect(0, 0, vw, T);
     ctx.fillRect(0, 0, L, vh);
     ctx.fillStyle = X.THEME.rulerLine;
-    ctx.fillRect(0, T - dpr, vw, dpr);
-    ctx.fillRect(L - dpr, 0, dpr, vh);
+    ctx.fillRect(0, T - o.dpr, vw, o.dpr);
+    ctx.fillRect(L - o.dpr, 0, o.dpr, vh);
 
     // Hovered row/column.
     if (o.hover && p.inBounds(o.hover.c, o.hover.r)) {
@@ -318,14 +324,14 @@ X.Renderer = class Renderer {
 
     // Ticks.
     ctx.fillStyle = "rgba(122, 110, 100, 0.45)";
-    if (cs >= 5 * dpr) {
+    if (cs >= 5 * o.dpr) {
       for (let c = c0; c <= c1 + 1; c++) {
         const h = c % 10 === 0 ? 7 : c % 5 === 0 ? 5 : 3;
-        ctx.fillRect(X0(c), T - h * dpr, Math.max(1, dpr * 0.75), h * dpr);
+        ctx.fillRect(X0(c), T - h * dpr, Math.max(1, o.dpr * 0.75), h * dpr);
       }
       for (let r = r0; r <= r1 + 1; r++) {
         const w = r % 10 === 0 ? 7 : r % 5 === 0 ? 5 : 3;
-        ctx.fillRect(L - w * dpr, Y0(r), w * dpr, Math.max(1, dpr * 0.75));
+        ctx.fillRect(L - w * dpr, Y0(r), w * dpr, Math.max(1, o.dpr * 0.75));
       }
     }
     ctx.fillStyle = X.THEME.rulerInk;

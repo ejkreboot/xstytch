@@ -11,6 +11,7 @@ X.Pattern = class Pattern {
     this.cells = cells || new Int16Array(w * h).fill(EMPTY);
     this.palette = palette || [];
     this.name = name || "Untitled pattern";
+    this.fabric = null; // Aida color for the Stitches view; null = default cream
   }
 
   static blank(w, h, name) {
@@ -74,6 +75,7 @@ X.Pattern = class Pattern {
       h: this.h,
       cells: this.cells.slice(),
       palette: this.palette.map((p) => ({ ...p })),
+      fabric: this.fabric,
     };
   }
   restore(s) {
@@ -81,6 +83,7 @@ X.Pattern = class Pattern {
     this.h = s.h;
     this.cells = s.cells.slice();
     this.palette = s.palette.map((p) => ({ ...p }));
+    this.fabric = s.fabric ?? null;
   }
 
   toJSON() {
@@ -92,7 +95,7 @@ X.Pattern = class Pattern {
       else { runs.push(prev, n); prev = v; n = 1; }
     }
     runs.push(prev, n);
-    return { format: "xstytch", version: 1, name: this.name, w: this.w, h: this.h, palette: this.palette, rle: runs };
+    return { format: "xstytch", version: 1, name: this.name, w: this.w, h: this.h, palette: this.palette, rle: runs, ...(this.fabric ? { fabric: this.fabric } : {}) };
   }
 
   static fromJSON(o) {
@@ -103,7 +106,9 @@ X.Pattern = class Pattern {
       cells.fill(o.rle[i], k, k + o.rle[i + 1]);
       k += o.rle[i + 1];
     }
-    return new Pattern(o.w, o.h, cells, o.palette.map((p) => ({ ...p })), o.name);
+    const p = new Pattern(o.w, o.h, cells, o.palette.map((p) => ({ ...p })), o.name);
+    p.fabric = X.color.normalize(o.fabric || "") || null;
+    return p;
   }
 };
 
