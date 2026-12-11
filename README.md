@@ -36,4 +36,5 @@ Claude features need `ANTHROPIC_API_KEY` in `.env`. Without it the app still wor
 | ⌫ / Enter / Esc | Unpick selection / Put down / Done |
 | ⌘Z / ⇧⌘Z | Undo / Redo |
 | 1 2 3 | Symbols / Colors / Stitches |
+| # | Grid on/off (Stitches view keeps its own setting) |
 | + − 0, [ ] | Zoom, fit; previous/next thread |

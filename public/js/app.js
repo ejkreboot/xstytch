@@ -247,7 +247,7 @@ class App {
   _savePrefs() {
     const e = this.editor;
     localStorage.setItem(PREFS_KEY, JSON.stringify({
-      view: e.view, tool: e.tool, grid: e.grid, symbolsOnColor: e.symbolsOnColor, crosshair: e.crosshair, moveBlanks: e.moveBlanks,
+      view: e.view, tool: e.tool, grid: e.grid, gridStitch: e.gridStitch, symbolsOnColor: e.symbolsOnColor, crosshair: e.crosshair, moveBlanks: e.moveBlanks,
     }));
   }
 
@@ -255,8 +255,7 @@ class App {
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch {}
     const e = this.editor;
-    for (const k of ["grid", "symbolsOnColor", "crosshair", "moveBlanks"]) if (typeof prefs[k] === "boolean") e[k] = prefs[k];
-    $("optGrid").checked = e.grid;
+    for (const k of ["grid", "gridStitch", "symbolsOnColor", "crosshair", "moveBlanks"]) if (typeof prefs[k] === "boolean") e[k] = prefs[k];
     $("optSymbols").checked = e.symbolsOnColor;
     $("optCrosshair").checked = e.crosshair;
     $("optMoveBlanks").checked = e.moveBlanks;
@@ -295,7 +294,7 @@ class App {
     if (mono) X.THEME.ink = "#000000";
     r.draw(chart.getContext("2d"), {
       pattern: p, view: ed.view, cs: cs * dpr, ox: (RL + pad) * dpr, oy: (RT + pad) * dpr,
-      vw: chart.width, vh: chart.height, dpr, grid: ed.grid || ed.view !== "stitch", symbolsOnColor: ed.symbolsOnColor,
+      vw: chart.width, vh: chart.height, dpr, grid: ed.view === "stitch" ? ed.gridStitch : true, symbolsOnColor: ed.symbolsOnColor,
       rulers: true, rulerScale: RS, sel: null, hover: null, highlight: -1, ref: null,
     });
     Object.assign(X.THEME, saved);
@@ -363,8 +362,24 @@ class App {
     this.editor.view = v;
     document.querySelectorAll("#viewSwitch button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
     $("optSymbols").closest(".switch").style.display = v === "color" ? "" : "none";
+    this._syncGridSwitch();
     this.editor.requestDraw();
     this._savePrefs();
+  }
+
+  /** The grid switch shows and sets the grid for the current view: Stitches keeps its own. */
+  gridKey() { return this.editor.view === "stitch" ? "gridStitch" : "grid"; }
+
+  toggleGrid(on = !this.editor[this.gridKey()]) {
+    this.editor[this.gridKey()] = on;
+    this._syncGridSwitch();
+    this.editor.requestDraw();
+    this._savePrefs();
+  }
+
+  _syncGridSwitch() {
+    $("optGrid").checked = this.editor[this.gridKey()];
+    $("optGridLabel").textContent = this.editor.view === "stitch" ? "Grid on fabric" : "Grid lines";
   }
 
   toast(msg) {
@@ -554,7 +569,7 @@ class App {
       this.editor.requestDraw();
       this._savePrefs();
     });
-    bindToggle("optGrid", "grid");
+    $("optGrid").addEventListener("change", (e) => this.toggleGrid(e.target.checked));
     bindToggle("optSymbols", "symbolsOnColor");
     bindToggle("optCrosshair", "crosshair");
     bindToggle("optMoveBlanks", "moveBlanks");
@@ -681,6 +696,7 @@ class App {
       else if (e.key === "Enter") ed.commitFloat();
       else if (e.key === "Delete" || e.key === "Backspace") { ed.deleteSelection(); e.preventDefault(); }
       else if (tools[k] && !e.altKey) this.setTool(tools[k]);
+      else if (e.key === "#" || (e.shiftKey && e.code === "Digit3")) this.toggleGrid();
       else if (k === "1") this.setView("symbol");
       else if (k === "2") this.setView("color");
       else if (k === "3") this.setView("stitch");

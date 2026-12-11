@@ -18,7 +18,8 @@ X.Editor = class Editor {
     this.cs = 16; // CSS px per cell
     this.ox = 0;
     this.oy = 0;
-    this.grid = true;
+    this.grid = true;        // Symbols and Colors views
+    this.gridStitch = true;  // Stitches view has its own setting
     this.symbolsOnColor = true;
     this.crosshair = true;
     this.moveBlanks = true;
@@ -104,7 +105,7 @@ X.Editor = class Editor {
       vw: this.canvas.width,
       vh: this.canvas.height,
       dpr: d,
-      grid: this.grid,
+      grid: this.view === "stitch" ? this.gridStitch : this.grid,
       symbolsOnColor: this.symbolsOnColor,
       crosshair: this.crosshair,
       rulers: true,
