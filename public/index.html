@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>xstytch</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f3eee6'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='%23b4533c' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400..700,50..100&family=Nunito:wght@400;500;600;700&family=Noto+Sans+Symbols+2&family=Noto+Sans+Math&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..500,0..1,0&display=block">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 9l14 14M23 9L9 23" /></svg>
+      <span class="brand-name">xstytch</span>
+    </div>
+    <input id="projectName" class="title-input" value="Untitled pattern" spellcheck="false" aria-label="Pattern name">
+    <div class="topbar-spacer"></div>
+    <div class="topbar-actions">
+      <button class="btn btn-ghost" data-action="new" data-tip="New blank pattern"><span class="ms">note_add</span><span>New</span></button>
+      <button class="btn btn-ghost" data-action="open" data-tip="Open a saved pattern or a photo"><span class="ms">folder_open</span><span>Open</span></button>
+      <button class="btn btn-ghost" data-action="save" data-tip="Save pattern file (⌘S)"><span class="ms">save</span><span>Save</span></button>
+      <button class="btn btn-ghost" data-action="export" data-tip="Export chart as PNG"><span class="ms">image</span><span>Export</span></button>
+      <button class="btn btn-primary" data-action="import"><span class="ms">add_photo_alternate</span><span>Read a photo</span></button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <nav class="toolrail" aria-label="Tools">
+      <button class="tool" data-tool="rect" data-tip="Rectangle select · M"><span class="ms">select</span></button>
+      <button class="tool" data-tool="lasso" data-tip="Lasso select · L"><span class="ms">lasso_select</span></button>
+      <button class="tool" data-tool="move" data-tip="Move selection · V"><span class="ms">open_with</span></button>
+      <div class="rail-sep"></div>
+      <button class="tool" data-tool="pencil" data-tip="Stitch · B"><span class="ms">edit</span></button>
+      <button class="tool" data-tool="eraser" data-tip="Unpick · E"><span class="ms">ink_eraser</span></button>
+      <button class="tool" data-tool="fill" data-tip="Fill area · G"><span class="ms">format_color_fill</span></button>
+      <button class="tool" data-tool="picker" data-tip="Pick thread · I (or hold ⌥)"><span class="ms">colorize</span></button>
+      <div class="rail-sep"></div>
+      <button class="tool" data-tool="pan" data-tip="Pan · H (or hold Space)"><span class="ms">pan_tool</span></button>
+      <div class="rail-grow"></div>
+      <button class="tool" data-action="undo" data-tip="Undo · ⌘Z"><span class="ms">undo</span></button>
+      <button class="tool" data-action="redo" data-tip="Redo · ⇧⌘Z"><span class="ms">redo</span></button>
+    </nav>
+
+    <section class="stage" id="stage">
+      <canvas id="canvas" tabindex="0" aria-label="Pattern canvas"></canvas>
+      <div class="empty-state" id="emptyState">
+        <div class="empty-card">
+          <svg class="empty-art" viewBox="0 0 120 60" aria-hidden="true">
+            <g stroke-linecap="round" stroke-width="5">
+              <path d="M8 8l14 14M22 8L8 22" stroke="#b4533c"/>
+              <path d="M28 8l14 14M42 8L28 22" stroke="#d9a441"/>
+              <path d="M48 8l14 14M62 8L48 22" stroke="#7f9171"/>
+              <path d="M28 28l14 14M42 28L28 42" stroke="#b4533c"/>
+              <path d="M68 28l14 14M82 28L68 42" stroke="#6b8fb3"/>
+              <path d="M88 8l14 14M102 8L88 22" stroke="#7f9171"/>
+              <path d="M48 28l14 14M62 28L48 42" stroke="#d9a441"/>
+            </g>
+          </svg>
+          <h1>Bring a pattern to the table</h1>
+          <p>Drop a photo of a chart here, or start from a blank piece of fabric.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" data-action="import"><span class="ms">add_photo_alternate</span><span>Read a photo</span></button>
+            <button class="btn btn-soft" data-action="new"><span class="ms">grid_on</span><span>Blank pattern</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="zoom-pill" id="zoomPill">
+        <button class="icon-btn" data-action="zoom-out" data-tip="Zoom out · −"><span class="ms">remove</span></button>
+        <button class="zoom-label" data-action="zoom-fit" data-tip="Fit to window · 0" id="zoomLabel">100%</button>
+        <button class="icon-btn" data-action="zoom-in" data-tip="Zoom in · +"><span class="ms">add</span></button>
+      </div>
+      <div class="drop-hint" id="dropHint"><span class="ms">photo_camera</span>Drop to read this chart</div>
+    </section>
+
+    <aside class="sidebar">
+      <section class="panel">
+        <h2>View</h2>
+        <div class="segmented" id="viewSwitch" role="tablist">
+          <button data-view="symbol" role="tab" data-tip="Symbols · 1"><span class="ms">tag</span>Symbols</button>
+          <button data-view="color" role="tab" data-tip="Colors · 2"><span class="ms">palette</span>Colors</button>
+          <button data-view="stitch" role="tab" data-tip="Stitches · 3"><span class="ms">texture</span>Stitches</button>
+        </div>
+        <div class="toggles">
+          <label class="switch"><input type="checkbox" id="optGrid" checked><span></span>Grid lines</label>
+          <label class="switch"><input type="checkbox" id="optSymbols" checked><span></span>Symbols on colors</label>
+          <label class="switch"><input type="checkbox" id="optCrosshair" checked><span></span>Row &amp; column guide</label>
+        </div>
+        <div class="ref-control" id="refControl" hidden>
+          <div class="row-between"><span class="label"><span class="ms sm">photo</span>Original photo</span><span class="muted" id="refValue">0%</span></div>
+          <input type="range" id="refOpacity" min="0" max="100" value="0">
+        </div>
+      </section>
+
+      <section class="panel panel-threads">
+        <div class="row-between">
+          <h2>Threads</h2>
+          <button class="icon-btn" data-action="add-thread" data-tip="Add a thread"><span class="ms">add</span></button>
+        </div>
+        <ul class="threads" id="threadList"></ul>
+      </section>
+
+      <section class="panel panel-selection" id="selectionPanel" hidden>
+        <div class="row-between">
+          <h2>Selection</h2>
+          <span class="muted" id="selSize"></span>
+        </div>
+        <div class="sel-actions">
+          <button class="btn btn-soft btn-sm" data-action="flip-h" data-tip="Flip left–right"><span class="ms">flip</span></button>
+          <button class="btn btn-soft btn-sm" data-action="flip-v" data-tip="Flip top–bottom"><span class="ms rot90">flip</span></button>
+          <button class="btn btn-soft btn-sm" data-action="copy" data-tip="Copy · ⌘C"><span class="ms">content_copy</span></button>
+          <button class="btn btn-soft btn-sm" data-action="delete" data-tip="Unpick selected · ⌫"><span class="ms">delete</span></button>
+          <button class="btn btn-soft btn-sm" data-action="deselect" data-tip="Done · Esc"><span class="ms">check</span></button>
+        </div>
+        <label class="switch"><input type="checkbox" id="optMoveBlanks" checked><span></span>Empty squares move too</label>
+        <p class="hint">Drag inside the selection, or nudge with the arrow keys (⇧ for 10).</p>
+      </section>
+
+      <section class="panel panel-pattern">
+        <h2>Fabric</h2>
+        <div class="row-between"><span class="muted" id="patternSize">—</span>
+          <button class="btn btn-ghost btn-sm" data-action="resize"><span class="ms">crop</span>Resize</button></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="statusCell">—</span>
+    <span class="dot-sep"></span>
+    <span id="statusSel"></span>
+    <span class="statusbar-grow"></span>
+    <span id="statusStitches">0 stitches</span>
+    <span class="dot-sep"></span>
+    <span id="statusClaude" class="muted"></span>
+  </footer>
+
+  <!-- Thread editor popover -->
+  <div class="popover" id="threadPopover" hidden>
+    <div class="pop-head">
+      <span class="pop-title">Thread</span>
+      <button class="icon-btn" data-action="close-popover"><span class="ms">close</span></button>
+    </div>
+    <div class="field-row">
+      <label class="field"><span>Color</span><input type="color" id="tpColor"></label>
+      <label class="field grow"><span>Name</span><input type="text" id="tpName" placeholder="e.g. Cranberry"></label>
+      <label class="field narrow"><span>DMC</span><input type="text" id="tpDmc" placeholder="321"></label>
+    </div>
+    <div class="swatches" id="tpSwatches"></div>
+    <div class="field"><span>Symbol</span></div>
+    <div class="glyph-grid" id="tpGlyphs"></div>
+    <div class="field-row">
+      <label class="field grow"><span>Or type any character</span><input type="text" id="tpSymbol" maxlength="2"></label>
+    </div>
+    <div class="pop-foot">
+      <button class="btn btn-ghost btn-danger btn-sm" data-action="remove-thread"><span class="ms">delete</span>Remove thread</button>
+    </div>
+  </div>
+
+  <!-- Dialogs -->
+  <dialog class="dialog" id="newDialog">
+    <form method="dialog">
+      <h3>A fresh piece of fabric</h3>
+      <div class="field-row">
+        <label class="field"><span>Width (stitches)</span><input type="number" id="newW" min="1" max="600" value="80"></label>
+        <label class="field"><span>Height (stitches)</span><input type="number" id="newH" min="1" max="600" value="60"></label>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-ghost" value="cancel">Cancel</button>
+        <button class="btn btn-primary" value="ok">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="resizeDialog">
+    <form method="dialog">
+      <h3>Resize fabric</h3>
+      <div class="field-row">
+        <label class="field"><span>Width</span><input type="number" id="resW" min="1" max="600"></label>
+        <label class="field"><span>Height</span><input type="number" id="resH" min="1" max="600"></label>
+      </div>
+      <div class="field"><span>Keep the pattern anchored to</span></div>
+      <div class="anchor-grid" id="anchorGrid"></div>
+      <div class="dialog-foot">
+        <button class="btn btn-ghost" value="cancel">Cancel</button>
+        <button class="btn btn-primary" value="ok">Resize</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Import wizard -->
+  <div class="importer" id="importer" hidden>
+    <header class="imp-head">
+      <div class="steps" id="impSteps">
+        <span class="step" data-step="1"><b>1</b>Frame the grid</span>
+        <span class="step-line"></span>
+        <span class="step" data-step="2"><b>2</b>Read the symbols</span>
+      </div>
+      <button class="icon-btn" data-action="imp-close" data-tip="Close"><span class="ms">close</span></button>
+    </header>
+    <div class="imp-body">
+      <div class="imp-stage" id="impStage">
+        <canvas id="impCanvas"></canvas>
+        <canvas id="impLoupe" class="loupe" width="180" height="180" hidden></canvas>
+        <div class="imp-busy" id="impBusy" hidden><div class="spinner"></div><span id="impBusyText">Reading…</span></div>
+      </div>
+      <aside class="imp-side">
+        <div class="imp-pane" data-pane="1">
+          <h3>Frame the grid</h3>
+          <p>Drag the four pins onto <b>grid-line crossings</b> at the corners of the pattern. Hold a pin to get a magnifier. Scroll to pan, pinch or ⌘-scroll to zoom.</p>
+          <div class="field-row">
+            <label class="field"><span>Squares across</span><input type="number" id="impCols" min="1" max="600" value="40"></label>
+            <label class="field"><span>Squares down</span><input type="number" id="impRows" min="1" max="600" value="40"></label>
+          </div>
+          <button class="btn btn-soft" data-action="imp-autocount"><span class="ms">auto_awesome</span>Count squares for me</button>
+          <p class="hint">Check that the overlay lines sit on the printed lines. Every tenth line is drawn darker, like the chart.</p>
+          <div class="imp-foot">
+            <button class="btn btn-primary" data-action="imp-read"><span>Read symbols</span><span class="ms">arrow_forward</span></button>
+          </div>
+        </div>
+        <div class="imp-pane" data-pane="2" hidden>
+          <h3>Read the symbols</h3>
+          <p>Similar-looking squares are grouped together. Fix any group's symbol or color, mark stray marks as empty, and merge duplicates.</p>
+          <div class="slider-field">
+            <div class="row-between"><span>Ink sensitivity</span><span class="muted" id="impSensVal"></span></div>
+            <input type="range" id="impSens" min="0" max="100" value="50">
+          </div>
+          <div class="slider-field">
+            <div class="row-between"><span>Tell shapes apart</span><span class="muted" id="impKVal"></span></div>
+            <input type="range" id="impK" min="0" max="100" value="50">
+          </div>
+          <label class="field"><span>What does the design show? <span class="muted">(optional, helps Claude suggest colors)</span></span><input type="text" id="impHint" placeholder="e.g. Father Christmas, alphabet letter M"></label>
+          <div class="row-gap">
+            <button class="btn btn-soft btn-sm" data-action="imp-merge" id="impMergeBtn" disabled><span class="ms">join</span>Merge selected</button>
+            <button class="btn btn-soft btn-sm" data-action="imp-claude" id="impClaudeBtn"><span class="ms">auto_awesome</span>Ask Claude</button>
+          </div>
+          <p class="hint" id="impClaudeNote"></p>
+          <ul class="clusters" id="impClusters"></ul>
+          <div class="imp-foot">
+            <button class="btn btn-ghost" data-action="imp-back"><span class="ms">arrow_back</span>Back</button>
+            <button class="btn btn-primary" data-action="imp-finish"><span>Open in editor</span><span class="ms">check</span></button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="tooltip" id="tooltip" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+  <input type="file" id="fileInput" accept="image/*,.json,.xstytch" hidden>
+
+  <script src="js/symbols.js"></script>
+  <script src="js/pattern.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/vision.js"></script>
+  <script src="js/importer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

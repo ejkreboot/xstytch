@@ -1,0 +1,39 @@
+# xstytch
+
+A cozy cross-stitch pattern editor that reads charts from photos.
+
+- **Read a photo**: pin the four corners of a chart's grid, let it count the squares, and it reads every square, groups the same-looking symbols, and guesses each one. **Ask Claude** names the symbols, merges duplicate groups, flags pen marks that aren't symbols, and suggests thread colors.
+- **Edit**: rectangle and lasso select; drag or arrow-key nudge (⇧ for 10); flip, copy/cut/paste; stitch, unpick, fill and pick tools; unlimited undo.
+- **Views**: Symbols, Colors and Stitches (1 / 2 / 3), with a row/column guide, a ruler with 10s, and the original photo as an adjustable overlay so you can check the reading against the page.
+- Saves to your browser as you work. **Save** downloads a `.xstytch.json` file, and **Export** makes a PNG chart with a thread legend.
+
+## Run locally
+
+```bash
+npm install
+npm start          # http://localhost:5173
+```
+
+Claude features need `ANTHROPIC_API_KEY` in `.env`. Without it the app still works; only **Ask Claude** is off.
+
+## Deploy (Vercel)
+
+- `public/` is served as static files (`vercel.json` → `outputDirectory`).
+- `api/status.js` and `api/identify.js` are Vercel Functions; the shared Claude logic lives in `lib/claude.mjs`.
+- Set `ANTHROPIC_API_KEY` in the Vercel project's environment variables.
+
+`npm start` runs the same `api/` handlers locally, so dev and production behave alike.
+
+## Shortcuts
+
+| Key | Action |
+|---|---|
+| M / L / V | Rectangle select / Lasso / Move |
+| B / E / G / I / H | Stitch / Unpick / Fill / Pick thread / Pan |
+| Space (hold) / ⌥ (hold) | Pan / Pick thread |
+| Arrows (⇧ ×10) | Nudge selection, or pan |
+| ⌘A ⌘D ⌘C ⌘X ⌘V | Select all, deselect, copy, cut, paste |
+| ⌫ / Enter / Esc | Unpick selection / Put down / Done |
+| ⌘Z / ⇧⌘Z | Undo / Redo |
+| 1 2 3 | Symbols / Colors / Stitches |
+| + − 0, [ ] | Zoom, fit; previous/next thread |
