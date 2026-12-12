@@ -247,7 +247,7 @@ class App {
   _savePrefs() {
     const e = this.editor;
     localStorage.setItem(PREFS_KEY, JSON.stringify({
-      view: e.view, tool: e.tool, grid: e.grid, gridStitch: e.gridStitch, symbolsOnColor: e.symbolsOnColor, crosshair: e.crosshair, moveBlanks: e.moveBlanks,
+      view: e.view, tool: e.tool, grid: e.grid, gridStitch: e.gridStitch, crosshair: e.crosshair, moveBlanks: e.moveBlanks,
     }));
   }
 
@@ -255,8 +255,7 @@ class App {
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch {}
     const e = this.editor;
-    for (const k of ["grid", "gridStitch", "symbolsOnColor", "crosshair", "moveBlanks"]) if (typeof prefs[k] === "boolean") e[k] = prefs[k];
-    $("optSymbols").checked = e.symbolsOnColor;
+    for (const k of ["grid", "gridStitch", "crosshair", "moveBlanks"]) if (typeof prefs[k] === "boolean") e[k] = prefs[k];
     $("optCrosshair").checked = e.crosshair;
     $("optMoveBlanks").checked = e.moveBlanks;
     this.setView(prefs.view || "symbol");
@@ -294,7 +293,7 @@ class App {
     if (mono) X.THEME.ink = "#000000";
     r.draw(chart.getContext("2d"), {
       pattern: p, view: ed.view, cs: cs * dpr, ox: (RL + pad) * dpr, oy: (RT + pad) * dpr,
-      vw: chart.width, vh: chart.height, dpr, grid: ed.view === "stitch" ? ed.gridStitch : true, symbolsOnColor: ed.symbolsOnColor,
+      vw: chart.width, vh: chart.height, dpr, grid: ed.view === "stitch" ? ed.gridStitch : true,
       rulers: true, rulerScale: RS, sel: null, hover: null, highlight: -1, ref: null,
     });
     Object.assign(X.THEME, saved);
@@ -361,7 +360,6 @@ class App {
   setView(v) {
     this.editor.view = v;
     document.querySelectorAll("#viewSwitch button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
-    $("optSymbols").closest(".switch").style.display = v === "color" ? "" : "none";
     this._syncGridSwitch();
     this.editor.requestDraw();
     this._savePrefs();
@@ -570,7 +568,6 @@ class App {
       this._savePrefs();
     });
     $("optGrid").addEventListener("change", (e) => this.toggleGrid(e.target.checked));
-    bindToggle("optSymbols", "symbolsOnColor");
     bindToggle("optCrosshair", "crosshair");
     bindToggle("optMoveBlanks", "moveBlanks");
     $("refOpacity").addEventListener("input", () => this._applyRefOpacity());

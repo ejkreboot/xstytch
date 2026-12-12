@@ -95,7 +95,7 @@ X.Renderer = class Renderer {
   /**
    * o: {
    *   pattern, view, cs, ox, oy, vw, vh, dpr,
-   *   grid, symbolsOnColor, crosshair, rulers,
+   *   grid, crosshair, rulers,
    *   ref: { img, opacity } | null,
    *   sel, moveBlanks, highlight, hover: {c, r} | null,
    *   preview: { type: "rect", c0, r0, c1, r1 } | { type: "lasso", pts } | null,
@@ -169,8 +169,6 @@ X.Renderer = class Renderer {
       } else if (view === "color") {
         ctx.fillStyle = t.color;
         ctx.fillRect(x, y, w, h);
-        if (o.symbolsOnColor && cs >= 11)
-          ctx.drawImage(this.glyphSprite(t.symbol, X.color.contrastInk(t.color), size), x, y, w, h);
       } else {
         if (coverEmpty) { ctx.fillStyle = bg; ctx.fillRect(x, y, w, h); }
         ctx.drawImage(this.stitchSprite(t.color, size), x, y, w, h);
