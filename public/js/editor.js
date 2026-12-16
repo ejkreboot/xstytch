@@ -25,6 +25,9 @@ X.Editor = class Editor {
     this.ref = null;
     this.highlight = -1;
     this.hover = null;
+    this.rowHover = null;   // row under the pointer in the row ruler (or with the Mark rows tool)
+    this.showDone = true;   // fade finished rows
+    this.lastRow = null;    // last row marked, for ⇧-click ranges
     this.ants = 0;
     this.spaceDown = false;
     this.altDown = false;
@@ -112,6 +115,9 @@ X.Editor = class Editor {
       moveBlanks: this.moveBlanks,
       highlight: this.highlight,
       hover: this.hover,
+      done: this.pattern && this.pattern.done,
+      showDone: this.showDone,
+      rowHover: this.drag && this.drag.kind === "rows" ? null : this.rowHover,
       preview: this.drag && this.drag.preview,
       ants: this.ants,
     });
@@ -232,6 +238,44 @@ X.Editor = class Editor {
   setActive(i) {
     this.active = i;
     this.emit("active", i);
+  }
+
+  /* ---------- finished rows ---------- */
+  /** Mark rows a..b (inclusive, any order) done or not done. */
+  setRowsDone(a, b, on, { record = true } = {}) {
+    const p = this.pattern;
+    if (!p) return;
+    if (record) { this.commitFloat(); this.checkpoint(); }
+    const lo = Math.max(0, Math.min(a, b)), hi = Math.min(p.h - 1, Math.max(a, b));
+    for (let r = lo; r <= hi; r++) p.done[r] = on ? 1 : 0;
+    this.changed("progress");
+  }
+
+  /** Mark the first unfinished row, top down. Returns its index, or -1 when all are done. */
+  markNextRow() {
+    const p = this.pattern;
+    if (!p) return -1;
+    const r = p.done.indexOf(0);
+    if (r < 0) return -1;
+    this.setRowsDone(r, r, true);
+    this.lastRow = r;
+    return r;
+  }
+
+  clearDone() {
+    if (!this.pattern || !this.pattern.done.includes(1)) return;
+    this.commitFloat();
+    this.checkpoint();
+    this.pattern.done.fill(0);
+    this.lastRow = null;
+    this.changed("progress");
+  }
+
+  /** Row under a screen point in the left ruler, or null. */
+  _rulerRow(sx, sy) {
+    if (!this.pattern || sx >= X.RULER_LEFT || sy <= X.RULER_TOP) return null;
+    const r = Math.floor((sy - this.oy) / this.cs);
+    return r >= 0 && r < this.pattern.h ? r : null;
   }
 
   /* ---------- painting ---------- */
@@ -417,6 +461,7 @@ X.Editor = class Editor {
     const t = this.effectiveTool(e);
     let cur = "crosshair";
     if (t === "pan") cur = this.drag && this.drag.kind === "pan" ? "grabbing" : "grab";
+    else if (this.rowHover != null || (this.drag && this.drag.kind === "rows")) cur = "pointer";
     else if (t === "move") cur = "move";
     else if ((t === "rect" || t === "lasso") && this.hover && X.region.contains(this.sel, this.hover.c, this.hover.r) && !(e && (e.shiftKey || e.altKey)))
       cur = "move";
@@ -440,7 +485,22 @@ X.Editor = class Editor {
       const tool = this.effectiveTool(e);
       e.preventDefault();
 
-      if (tool === "pan") {
+      const rulerRow = tool === "pan" ? null : this._rulerRow(sx, sy);
+      const rowsTool = tool === "rows" && cell.r >= 0 && cell.r < this.pattern.h;
+      if (rulerRow != null || rowsTool) {
+        // Click a row number (or any square with the Mark rows tool) to mark that row
+        // done; drag to mark a run of rows. The row clicked decides: done → not done, or
+        // the other way. ⇧-click does the same to every row since the last one.
+        const r = rulerRow != null ? rulerRow : cell.r;
+        const p = this.pattern;
+        const anchor = e.shiftKey && this.lastRow != null && this.lastRow < p.h ? this.lastRow : r;
+        const on = !p.done[r];
+        this.commitFloat();
+        this.checkpoint();
+        this.drag = { kind: "rows", anchor, on, last: r, before: p.done.slice() };
+        this.setRowsDone(anchor, r, on, { record: false });
+        this.lastRow = r;
+      } else if (tool === "pan") {
         this.drag = { kind: "pan", sx, sy, ox: this.ox, oy: this.oy };
       } else if (tool === "pencil" || tool === "eraser") {
         if (tool === "pencil" && this.active < 0) { this.emit("toast", "Add a thread first"); return; }
@@ -479,15 +539,28 @@ X.Editor = class Editor {
       if (!this.pattern) return;
       const [sx, sy] = pos(e);
       const cell = this.cellAt(sx, sy);
-      const prev = this.hover;
+      const prev = this.hover, prevRow = this.rowHover;
       this.hover = { c: cell.c, r: cell.r };
-      if (!prev || prev.c !== cell.c || prev.r !== cell.r) {
+      const d = this.drag;
+      this.rowHover = d && d.kind !== "rows" ? null : this._rulerRow(sx, sy);
+      if (this.rowHover == null && this.effectiveTool(e) === "rows" && this.pattern.inBounds(cell.c, cell.r)) this.rowHover = cell.r;
+      if (!prev || prev.c !== cell.c || prev.r !== cell.r || prevRow !== this.rowHover) {
         this.emit("hover", this.hover);
         this.requestDraw();
       }
-      const d = this.drag;
       if (!d) { this.updateCursor(e); return; }
-      if (d.kind === "pan") {
+      if (d.kind === "rows") {
+        // Rows between the anchor and the pointer take the new state; the rest go back
+        // to how they were, so dragging back up undoes the overshoot.
+        const p = this.pattern;
+        const r = Math.max(0, Math.min(p.h - 1, cell.r));
+        if (r !== d.last) {
+          d.last = r;
+          p.done.set(d.before);
+          this.setRowsDone(d.anchor, r, d.on, { record: false });
+          this.lastRow = r;
+        }
+      } else if (d.kind === "pan") {
         this.ox = d.ox + (sx - d.sx);
         this.oy = d.oy + (sy - d.sy);
         this.requestDraw();
@@ -558,6 +631,7 @@ X.Editor = class Editor {
     cv.addEventListener("pointerleave", () => {
       if (this.drag) return;
       this.hover = null;
+      this.rowHover = null;
       this.emit("hover", null);
       this.requestDraw();
     });

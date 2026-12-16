@@ -247,7 +247,7 @@ class App {
   _savePrefs() {
     const e = this.editor;
     localStorage.setItem(PREFS_KEY, JSON.stringify({
-      view: e.view, tool: e.tool, grid: e.grid, gridStitch: e.gridStitch, crosshair: e.crosshair, moveBlanks: e.moveBlanks,
+      view: e.view, tool: e.tool, grid: e.grid, gridStitch: e.gridStitch, crosshair: e.crosshair, moveBlanks: e.moveBlanks, showDone: e.showDone,
     }));
   }
 
@@ -255,8 +255,9 @@ class App {
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch {}
     const e = this.editor;
-    for (const k of ["grid", "gridStitch", "crosshair", "moveBlanks"]) if (typeof prefs[k] === "boolean") e[k] = prefs[k];
+    for (const k of ["grid", "gridStitch", "crosshair", "moveBlanks", "showDone"]) if (typeof prefs[k] === "boolean") e[k] = prefs[k];
     $("optCrosshair").checked = e.crosshair;
+    $("optShowDone").checked = e.showDone;
     $("optMoveBlanks").checked = e.moveBlanks;
     this.setView(prefs.view || "symbol");
     this.setTool(prefs.tool || "pencil");
@@ -501,12 +502,31 @@ class App {
     const ed = this.editor, p = ed.pattern;
     $("emptyState").hidden = Boolean(p);
     $("zoomPill").hidden = !p;
+    $("progressPanel").hidden = !p;
     if (!p) return;
     $("patternSize").textContent = `${p.w} × ${p.h} squares`;
+    this._refreshProgress();
     this._refreshFabric();
     $("statusStitches").textContent = `${this.liveCounts().reduce((a, b) => a + b, 0).toLocaleString()} stitches`;
     document.querySelector('[data-action="undo"]').disabled = !ed.history.canUndo;
     document.querySelector('[data-action="redo"]').disabled = !ed.history.canRedo;
+  }
+
+  _refreshProgress() {
+    const p = this.editor.pattern;
+    $("progressPanel").hidden = !p;
+    if (!p) return;
+    const { rows, stitches, total } = p.progress();
+    // Percent is by stitches, not rows: a row of background counts for more than a row of sky.
+    const pct = total ? Math.round((stitches / total) * 100) : Math.round((rows / p.h) * 100);
+    $("progressPct").textContent = pct + "%";
+    $("progressFill").style.width = pct + "%";
+    $("progressBar").setAttribute("aria-valuenow", pct);
+    $("progressText").textContent = rows === p.h
+      ? `All ${p.h} rows done. Lovely work!`
+      : `${rows} of ${p.h} rows · ${stitches.toLocaleString()} of ${total.toLocaleString()} stitches`;
+    document.querySelector('[data-action="next-row"]').disabled = rows === p.h;
+    $("clearDoneBtn").disabled = rows === 0;
   }
 
   _refreshSelection() {
@@ -547,10 +567,15 @@ class App {
     ed.on("zoom", (cs) => ($("zoomLabel").textContent = Math.round((cs / 16) * 100) + "%"));
     ed.on("hover", (h) => {
       const p = ed.pattern;
+      if (p && ed.rowHover != null && !(h && p.inBounds(h.c, h.r))) {
+        const r = ed.rowHover;
+        $("statusCell").textContent = `Row ${r + 1} · ${p.done[r] ? "done · click to unmark" : "click to mark done, drag for more"}`;
+        return;
+      }
       if (!h || !p || !p.inBounds(h.c, h.r)) { $("statusCell").textContent = "—"; return; }
       const v = ed.floating && X.region.contains(ed.sel, h.c, h.r) ? ed.sel.data[(h.r - ed.sel.y) * ed.sel.w + h.c - ed.sel.x] : p.get(h.c, h.r);
       const t = v >= 0 ? p.palette[v] : null;
-      $("statusCell").textContent = `Column ${h.c + 1} · Row ${h.r + 1}${t ? ` · ${t.symbol} ${t.name || ""}` : ""}`;
+      $("statusCell").textContent = `Column ${h.c + 1} · Row ${h.r + 1}${p.done[h.r] ? " (done)" : ""}${t ? ` · ${t.symbol} ${t.name || ""}` : ""}`;
     });
   }
 
@@ -570,6 +595,7 @@ class App {
     $("optGrid").addEventListener("change", (e) => this.toggleGrid(e.target.checked));
     bindToggle("optCrosshair", "crosshair");
     bindToggle("optMoveBlanks", "moveBlanks");
+    bindToggle("optShowDone", "showDone");
     $("refOpacity").addEventListener("input", () => this._applyRefOpacity());
     $("projectName").addEventListener("input", () => this.save());
     $("projectName").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
@@ -633,6 +659,18 @@ class App {
       case "copy": if (ed.copy()) this.toast("Copied"); break;
       case "delete": ed.deleteSelection(); break;
       case "deselect": ed.deselect(); break;
+      case "next-row": {
+        const r = ed.markNextRow();
+        if (r >= 0) this.toast(`Row ${r + 1} done`);
+        break;
+      }
+      case "clear-done": {
+        if (!ed.pattern) return;
+        const n = ed.pattern.progress().rows;
+        ed.clearDone();
+        if (n) this.toast(`Unmarked ${n} row${n === 1 ? "" : "s"} · ⌘Z to undo`);
+        break;
+      }
       case "add-thread": {
         if (!ed.pattern) return;
         const used = new Set(ed.pattern.palette.map((t) => t.symbol));
@@ -651,7 +689,7 @@ class App {
 
   _bindKeys() {
     const ed = this.editor;
-    const tools = { m: "rect", l: "lasso", v: "move", b: "pencil", p: "pencil", e: "eraser", g: "fill", i: "picker", h: "pan" };
+    const tools = { m: "rect", l: "lasso", v: "move", b: "pencil", p: "pencil", e: "eraser", g: "fill", i: "picker", h: "pan", d: "rows" };
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.threadPopover.isOpen) { this.threadPopover.close(); return; }
       if (!$("importer").hidden) {
@@ -694,6 +732,7 @@ class App {
       else if (e.key === "Delete" || e.key === "Backspace") { ed.deleteSelection(); e.preventDefault(); }
       else if (tools[k] && !e.altKey) this.setTool(tools[k]);
       else if (e.key === "#" || (e.shiftKey && e.code === "Digit3")) this.toggleGrid();
+      else if (k === "n") this.action("next-row");
       else if (k === "1") this.setView("symbol");
       else if (k === "2") this.setView("color");
       else if (k === "3") this.setView("stitch");

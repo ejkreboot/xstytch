@@ -245,6 +245,12 @@ body.dragging .drop-hint { display: grid; }
 .panel-threads { flex: 1 0 auto; }
 .panel-threads h2 { margin: 0; }
 .panel-pattern h2 { margin-bottom: 4px; }
+.panel-progress h2 { margin: 0; }
+.progress-pct { font-family: var(--font-display); font-weight: 600; font-size: 15px; color: #5f7a52; font-variant-numeric: tabular-nums; }
+.progress-bar { height: 8px; border-radius: 999px; background: var(--sunken); overflow: hidden; margin: 10px 0 6px; }
+.progress-bar > span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--sage); transition: width .25s ease; }
+.progress-text { font-size: 12.5px; margin: 0 0 10px; }
+.panel-progress .switch { margin-top: 12px; }
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .row-gap { display: flex; gap: 6px; flex-wrap: wrap; }
 .muted { color: var(--ink-faint); font-variant-numeric: tabular-nums; }

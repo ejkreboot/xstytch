@@ -12,6 +12,7 @@ X.Pattern = class Pattern {
     this.palette = palette || [];
     this.name = name || "Untitled pattern";
     this.fabric = null; // Aida color for the Stitches view; null = default cream
+    this.done = new Uint8Array(h); // 1 = the stitcher has finished this row
   }
 
   static blank(w, h, name) {
@@ -39,6 +40,18 @@ X.Pattern = class Pattern {
     return n;
   }
 
+  /** Rows marked done, and the stitches in them. */
+  progress() {
+    let rows = 0, stitches = 0, total = 0;
+    for (let r = 0; r < this.h; r++) {
+      let n = 0;
+      for (let c = 0, k = r * this.w; c < this.w; c++, k++) if (this.cells[k] >= 0) n++;
+      total += n;
+      if (this.done[r]) { rows++; stitches += n; }
+    }
+    return { rows, stitches, total };
+  }
+
   /** Remove a thread; its stitches become empty and later indices shift down. */
   removeThread(i) {
     this.palette.splice(i, 1);
@@ -63,9 +76,12 @@ X.Pattern = class Pattern {
         next[nr * nw + nc] = this.cells[r * this.w + c];
       }
     }
+    const done = new Uint8Array(nh);
+    for (let r = 0; r < this.h; r++) if (r + dy >= 0 && r + dy < nh) done[r + dy] = this.done[r];
     this.w = nw;
     this.h = nh;
     this.cells = next;
+    this.done = done;
     return { dx, dy };
   }
 
@@ -76,6 +92,7 @@ X.Pattern = class Pattern {
       cells: this.cells.slice(),
       palette: this.palette.map((p) => ({ ...p })),
       fabric: this.fabric,
+      done: this.done.slice(),
     };
   }
   restore(s) {
@@ -84,6 +101,7 @@ X.Pattern = class Pattern {
     this.cells = s.cells.slice();
     this.palette = s.palette.map((p) => ({ ...p }));
     this.fabric = s.fabric ?? null;
+    this.done = s.done ? s.done.slice() : new Uint8Array(s.h);
   }
 
   toJSON() {
@@ -95,7 +113,13 @@ X.Pattern = class Pattern {
       else { runs.push(prev, n); prev = v; n = 1; }
     }
     runs.push(prev, n);
-    return { format: "xstytch", version: 1, name: this.name, w: this.w, h: this.h, palette: this.palette, rle: runs, ...(this.fabric ? { fabric: this.fabric } : {}) };
+    const done = [];
+    this.done.forEach((d, r) => d && done.push(r));
+    return {
+      format: "xstytch", version: 1, name: this.name, w: this.w, h: this.h, palette: this.palette, rle: runs,
+      ...(this.fabric ? { fabric: this.fabric } : {}),
+      ...(done.length ? { done } : {}), // indices of finished rows
+    };
   }
 
   static fromJSON(o) {
@@ -108,6 +132,7 @@ X.Pattern = class Pattern {
     }
     const p = new Pattern(o.w, o.h, cells, o.palette.map((p) => ({ ...p })), o.name);
     p.fabric = X.color.normalize(o.fabric || "") || null;
+    for (const r of Array.isArray(o.done) ? o.done : []) if (Number.isInteger(r) && r >= 0 && r < o.h) p.done[r] = 1;
     return p;
   }
 };

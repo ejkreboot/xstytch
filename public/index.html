@@ -40,6 +40,8 @@
       <button class="tool" data-tool="picker" data-tip="Pick thread · I (or hold ⌥)"><span class="ms">colorize</span></button>
       <div class="rail-sep"></div>
       <button class="tool" data-tool="pan" data-tip="Pan · H (or hold Space)"><span class="ms">pan_tool</span></button>
+      <div class="rail-sep"></div>
+      <button class="tool" data-tool="rows" data-tip="Mark rows done · D"><span class="ms">done_all</span></button>
       <div class="rail-grow"></div>
       <button class="tool" data-action="undo" data-tip="Undo · ⌘Z"><span class="ms">undo</span></button>
       <button class="tool" data-action="redo" data-tip="Redo · ⇧⌘Z"><span class="ms">redo</span></button>
@@ -92,6 +94,21 @@
           <div class="row-between"><span class="label"><span class="ms sm">photo</span>Original photo</span><span class="muted" id="refValue">0%</span></div>
           <input type="range" id="refOpacity" min="0" max="100" value="0">
         </div>
+      </section>
+
+      <section class="panel panel-progress" id="progressPanel" hidden>
+        <div class="row-between">
+          <h2>Progress</h2>
+          <span class="progress-pct" id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar" role="progressbar" aria-label="Stitches in finished rows" aria-valuemin="0" aria-valuemax="100" id="progressBar"><span id="progressFill"></span></div>
+        <p class="progress-text muted" id="progressText"></p>
+        <div class="row-gap">
+          <button class="btn btn-soft btn-sm" data-action="next-row" data-tip="Mark the first unfinished row done · N"><span class="ms">check</span>Next row</button>
+          <button class="btn btn-ghost btn-sm" data-action="clear-done" data-tip="Unmark every row" id="clearDoneBtn"><span class="ms">restart_alt</span>Start over</button>
+        </div>
+        <label class="switch"><input type="checkbox" id="optShowDone" checked><span></span>Fade finished rows</label>
+        <p class="hint">Click a row number in the left ruler to mark it done. Drag for several, ⇧-click for a range.</p>
       </section>
 
       <section class="panel panel-threads">

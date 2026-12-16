@@ -11,6 +11,9 @@ X.THEME = {
   ruler: "#fbf8f3",
   rulerInk: "#7a6e64",
   rulerLine: "#e3dacb",
+  done: "#7f9171",     // sage: rows the stitcher has finished
+  doneLine: "#5f7a52",
+  doneShade: "#cdc7be", // gray that finished rows fade toward in the Symbols view
 };
 
 X.RULER_TOP = 22;
@@ -98,6 +101,7 @@ X.Renderer = class Renderer {
    *   grid, crosshair, rulers,
    *   ref: { img, opacity } | null,
    *   sel, moveBlanks, highlight, hover: {c, r} | null,
+ *   done: Uint8Array | null (finished rows), showDone, rowHover: number | null,
    *   preview: { type: "rect", c0, r0, c1, r1 } | { type: "lasso", pts } | null,
    *   ants: number
    * }
@@ -206,6 +210,31 @@ X.Renderer = class Renderer {
         }
     }
 
+    // Finished rows: wash out the color and fade them into the background so the
+    // rows still to stitch stand out. Contiguous rows are drawn as one band.
+    const doneRuns = [];
+    if (o.done) {
+      for (let r = r0; r <= r1; r++) {
+        if (!o.done[r]) continue;
+        const last = doneRuns[doneRuns.length - 1];
+        if (last && last[1] === r) last[1] = r + 1;
+        else doneRuns.push([r, r + 1]);
+      }
+    }
+    if (o.showDone && doneRuns.length) {
+      ctx.save();
+      ctx.globalCompositeOperation = "saturation";
+      ctx.globalAlpha = 0.75;
+      ctx.fillStyle = "#808080";
+      for (const [a, b] of doneRuns) ctx.fillRect(px0, Y0(a), px1 - px0, Y0(b) - Y0(a));
+      ctx.globalCompositeOperation = "source-over";
+      // On the paper chart, finished rows turn gray, like shading them in on a printout.
+      ctx.globalAlpha = view === "stitch" ? 0.55 : 0.62;
+      ctx.fillStyle = view === "symbol" ? X.THEME.doneShade : bg;
+      for (const [a, b] of doneRuns) ctx.fillRect(px0, Y0(a), px1 - px0, Y0(b) - Y0(a));
+      ctx.restore();
+    }
+
     // Original photo, lined up with the grid.
     if (o.ref && o.ref.img && o.ref.opacity > 0) {
       ctx.save();
@@ -234,6 +263,22 @@ X.Renderer = class Renderer {
     ctx.strokeStyle = "rgba(58, 50, 45, 0.55)";
     ctx.lineWidth = Math.max(1, dpr);
     ctx.strokeRect(px0 + 0.5, py0 + 0.5, px1 - px0 - 1, py1 - py0 - 1);
+
+    // Where finished meets unfinished, a sage line: "you are here".
+    if (o.showDone && doneRuns.length) {
+      const lw = Math.max(2, Math.round(dpr * 2));
+      ctx.fillStyle = darkFabric ? X.color.shade(X.THEME.done, 0.35) : X.THEME.doneLine;
+      for (const [a, b] of doneRuns)
+        for (const edge of [a, b])
+          if (edge > 0 && edge < p.h && !(edge === a ? o.done[edge - 1] : o.done[edge]))
+            ctx.fillRect(px0, Y0(edge) - (lw >> 1), px1 - px0, lw);
+    }
+
+    // Row about to be marked from the ruler.
+    if (o.rowHover != null && o.rowHover >= 0 && o.rowHover < p.h) {
+      ctx.fillStyle = "rgba(127, 145, 113, 0.16)";
+      ctx.fillRect(px0, Y0(o.rowHover), px1 - px0, Y0(o.rowHover + 1) - Y0(o.rowHover));
+    }
 
     // Selection.
     if (sel) {
@@ -305,6 +350,43 @@ X.Renderer = class Renderer {
     ctx.fillStyle = X.THEME.rulerLine;
     ctx.fillRect(0, T - o.dpr, vw, o.dpr);
     ctx.fillRect(L - o.dpr, 0, o.dpr, vh);
+
+    // Finished rows: a sage band behind the row numbers, with a solid bar down
+    // the outer edge so a run of done rows reads like a progress bar.
+    if (o.done) {
+      const bar = Math.max(3, Math.round(4 * dpr));
+      for (let r = r0; r <= r1; r++) {
+        if (!o.done[r]) continue;
+        const y = Y0(r), h = Y0(r + 1) - y;
+        ctx.fillStyle = "rgba(127, 145, 113, 0.26)";
+        ctx.fillRect(0, y, L - o.dpr, h);
+        ctx.fillStyle = X.THEME.done;
+        ctx.fillRect(0, y, bar, h);
+      }
+    }
+    if (o.rowHover != null && o.rowHover >= 0 && o.rowHover < p.h) {
+      const y = Y0(o.rowHover), h = Y0(o.rowHover + 1) - y;
+      ctx.fillStyle = "rgba(127, 145, 113, 0.32)";
+      ctx.fillRect(0, y, L - o.dpr, h);
+      // Check mark when there's room, showing what a click will do.
+      if (h >= 9 * o.dpr) {
+        const s = Math.min(h * 0.55, 11 * o.dpr), cx = L - 10 * o.dpr, cy = y + h / 2;
+        ctx.save();
+        ctx.strokeStyle = o.done && o.done[o.rowHover] ? X.THEME.rulerInk : X.THEME.doneLine;
+        ctx.lineWidth = Math.max(1.5, 1.8 * o.dpr);
+        ctx.lineCap = ctx.lineJoin = "round";
+        ctx.beginPath();
+        if (o.done && o.done[o.rowHover]) {
+          // Already done: an × to undo.
+          ctx.moveTo(cx - s * 0.35, cy - s * 0.35); ctx.lineTo(cx + s * 0.35, cy + s * 0.35);
+          ctx.moveTo(cx + s * 0.35, cy - s * 0.35); ctx.lineTo(cx - s * 0.35, cy + s * 0.35);
+        } else {
+          ctx.moveTo(cx - s * 0.45, cy); ctx.lineTo(cx - s * 0.1, cy + s * 0.35); ctx.lineTo(cx + s * 0.45, cy - s * 0.35);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
 
     // Hovered row/column.
     if (o.hover && p.inBounds(o.hover.c, o.hover.r)) {
